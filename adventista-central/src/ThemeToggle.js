@@ -1,15 +1,22 @@
 import React from 'react';
-import { Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Dimensions } from 'react-native';
+import Spotlight from './Spotlight';
 import { useTheme, TOP } from './theme';
 
-// Botón flotante luna/sol (arriba a la derecha).
+const ITEMS = [
+  { key: 'light', icon: 'sunny-outline', title: 'Modo claro' },
+  { key: 'dark', icon: 'moon-outline', title: 'Modo oscuro' },
+];
+
+// Botón claro/oscuro con el mismo haz de luz del menú.
 export default function ThemeToggle() {
   const { dark, toggle, t } = useTheme();
-  return (
-    <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} hitSlop={8}
-      style={{ position: 'absolute', top: TOP - 4, right: 20, zIndex: 50, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name={dark ? 'moon-outline' : 'sunny-outline'} size={20} color={t.fg} />
-    </Pressable>
-  );
+  const onChange = (key, e) => {
+    if ((key === 'dark') === dark) return;
+    const n = e && e.nativeEvent;
+    const x = n && n.pageX != null ? n.pageX : Dimensions.get('window').width - 45;
+    const y = n && n.pageY != null ? n.pageY : TOP + 20;
+    toggle(x, y);
+  };
+  return <Spotlight items={ITEMS} active={dark ? 'dark' : 'light'} onChange={onChange} t={t} height={50} labels={false} style={{ position: 'absolute', top: TOP - 6, right: 18, width: 108, zIndex: 50 }} />;
 }

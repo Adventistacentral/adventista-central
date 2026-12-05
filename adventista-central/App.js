@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, Image, ScrollView, ActivityIndicator, StatusBar, KeyboardAvoidingView, Platform, Animated, Easing, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable, Image, ScrollView, StatusBar, KeyboardAvoidingView, Platform, Animated, Easing, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Intro from './src/Intro';
 import Spotlight from './src/Spotlight';
@@ -7,11 +7,12 @@ import ThemeToggle from './src/ThemeToggle';
 import Backdrop from './src/Backdrop';
 import FadeIn from './src/FadeIn';
 import Press from './src/Press';
-import { ThemeProvider, useTheme, TOP } from './src/theme';
+import GoldCard from './src/GoldCard';
+import GoldButton from './src/GoldButton';
+import { ThemeProvider, useTheme, TOP, GOLD } from './src/theme';
 import { API_URL, GROUPS, CLUBS, SERIF, DELFINES_LOGO } from './src/data';
 
 const COL = { width: '100%', maxWidth: 520, alignSelf: 'center' };
-const INTRO_BG = '#111113';
 
 // Logo con base suave para que se lea bien sobre fondo oscuro.
 const LogoTile = ({ src, size = 48, dark }) => (
@@ -61,7 +62,7 @@ function Section({ g, admin, label, onBack }) {
   }, [tab]);
   return (
     <Backdrop t={t}>
-      <FadeIn distance={-8} style={[COL, { paddingTop: TOP, paddingLeft: 20, paddingRight: 80, flexDirection: 'row', alignItems: 'center' }]}>
+      <FadeIn distance={-8} style={[COL, { paddingTop: TOP, paddingLeft: 20, paddingRight: 134, flexDirection: 'row', alignItems: 'center' }]}>
         <Pressable onPress={() => setMenu(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Abrir menú" style={{ marginRight: 10 }}>
           <Ionicons name="menu" size={28} color={t.fg} />
         </Pressable>
@@ -131,6 +132,7 @@ function Root() {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
+    if (Platform.OS === 'web') return; // en web el cambio se expande en círculo
     swap.setValue(0.3);
     Animated.timing(swap, { toValue: 1, duration: 300, useNativeDriver: true }).start();
   }, [dark]);
@@ -149,85 +151,79 @@ function Root() {
 
   const isIntro = screen === 'intro' || screen === 'clubIntro';
   let body;
-  if (screen === 'intro') body = <Intro logo={central.logo} name="Adventista Central" accent="#C2A25D" onDone={() => setScreen('login')} />;
+  if (screen === 'intro') body = <Intro logo={central.logo} name="Adventista Central" accent="#E0B13A" onDone={() => setScreen('login')} />;
   else if (screen === 'clubIntro') body = <Intro logo={DELFINES_LOGO} name="Club Delfines" accent="#3FC1E8" onDone={() => setScreen('clubs')} />;
   else if (screen === 'home') body = <Section g={central} admin={admin} label={admin ? 'Administrador' : 'Miembro'} onBack={() => setScreen('login')} />;
   else if (screen === 'club') body = <Section key={club} g={GROUPS[club]} admin={false} label="Club Delfines" onBack={() => setScreen('clubs')} />;
   else if (screen === 'clubs') body = (
     <Backdrop t={t}>
-      <ScrollView contentContainerStyle={[COL, { padding: 24, paddingTop: TOP + 24, flexGrow: 1 }]}>
-        <FadeIn><LogoTile src={DELFINES_LOGO} size={110} dark={false} /></FadeIn>
-        <FadeIn delay={80}>
-          <Text style={{ fontFamily: SERIF, fontSize: 32, color: t.fg, marginTop: 8 }}>Club Delfines</Text>
-          <Text style={{ color: t.sub, fontSize: 16, marginTop: 6, marginBottom: 28 }}>Elige tu club</Text>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: TOP + 40, paddingBottom: 40 }}>
+        <FadeIn distance={16}>
+          <GoldCard>
+            <View style={{ alignSelf: 'center' }}><LogoTile src={DELFINES_LOGO} size={110} dark={false} /></View>
+            <Text style={{ fontFamily: SERIF, fontSize: 22, letterSpacing: 3, color: t.fg, textAlign: 'center', marginTop: 14 }}>CLUB DELFINES</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 4, color: GOLD, textAlign: 'center', marginTop: 10, marginBottom: 26 }}>ELIGE TU CLUB</Text>
+            {CLUBS.map((k, i) => {
+              const g = GROUPS[k];
+              return (
+                <FadeIn key={k} delay={200 + i * 90}>
+                  <Press onPress={() => { setClub(k); setScreen('club'); }} accessibilityRole="button" accessibilityLabel={g.name}
+                    style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 16, marginBottom: 12, borderRadius: 30, borderWidth: 1, borderColor: GOLD + '66', backgroundColor: dark ? 'rgba(255,255,255,0.04)' : '#FAFAF7' }}>
+                    <Image source={g.logo} style={{ width: 34, height: 34 }} resizeMode="contain" />
+                    <Text style={{ flex: 1, marginLeft: 14, fontFamily: SERIF, fontSize: 18, color: t.fg }}>{g.name}</Text>
+                    <Dot color={dark ? g.dark : g.light} />
+                    <Ionicons name="chevron-forward" size={18} color={t.sub} style={{ marginLeft: 12 }} />
+                  </Press>
+                </FadeIn>
+              );
+            })}
+            <Pressable onPress={() => setScreen('login')} style={{ alignSelf: 'center', padding: 10, marginTop: 4 }}>
+              <Text style={{ color: t.sub, fontSize: 15 }}>Volver</Text>
+            </Pressable>
+          </GoldCard>
         </FadeIn>
-        {CLUBS.map((k, i) => {
-          const g = GROUPS[k];
-          return (
-            <FadeIn key={k} delay={160 + i * 90}>
-              <Press onPress={() => { setClub(k); setScreen('club'); }} accessibilityRole="button" accessibilityLabel={g.name}
-                style={{ flexDirection: 'row', alignItems: 'center', padding: 16, marginBottom: 12, borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.card }}>
-                <LogoTile src={g.logo} size={56} dark={false} />
-                <Text style={{ flex: 1, marginLeft: 16, fontFamily: SERIF, fontSize: 21, color: t.fg }}>{g.name}</Text>
-                <Dot color={dark ? g.dark : g.light} />
-                <Ionicons name="chevron-forward" size={18} color={t.sub} style={{ marginLeft: 12 }} />
-              </Press>
-            </FadeIn>
-          );
-        })}
-        <Pressable onPress={() => setScreen('login')} style={{ marginTop: 'auto', alignSelf: 'center', padding: 12 }}>
-          <Text style={{ color: t.sub, fontSize: 15 }}>Volver</Text>
-        </Pressable>
       </ScrollView>
     </Backdrop>
   );
   else body = (
     <Backdrop t={t}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 28, paddingTop: TOP + 40 }}>
-          <View style={{ width: '100%', maxWidth: 380, alignSelf: 'center' }}>
-            <FadeIn style={{ alignItems: 'center' }}><LogoTile src={central.logo} size={120} dark={dark} /></FadeIn>
-            <FadeIn delay={90}>
-              <Text style={{ fontFamily: SERIF, fontSize: 28, color: t.fg, textAlign: 'center', marginTop: 20 }}>Adventista Central</Text>
-              <Text style={{ fontSize: 15, color: t.sub, textAlign: 'center', marginTop: 8 }}>Acceso de miembros</Text>
-            </FadeIn>
-            <FadeIn delay={180}>
-              <View style={{ marginTop: 32, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: err ? t.danger : t.line, backgroundColor: t.field, borderRadius: 12, paddingHorizontal: 16 }}>
-                <TextInput value={pass} onChangeText={(v) => { setPass(v); if (err) setErr(''); }} secureTextEntry={!show} placeholder="Contraseña" placeholderTextColor={t.sub} autoCapitalize="none" autoCorrect={false} onSubmitEditing={login}
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, paddingTop: TOP + 40, paddingBottom: 40 }}>
+          <FadeIn distance={16}>
+            <GoldCard>
+              <View style={{ alignSelf: 'center' }}><LogoTile src={central.logo} size={110} dark={dark} /></View>
+              <Text style={{ fontFamily: SERIF, fontSize: 22, letterSpacing: 3, color: t.fg, textAlign: 'center', marginTop: 14 }}>ADVENTISTA CENTRAL</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 4, color: GOLD, textAlign: 'center', marginTop: 10 }}>ACCESO DE MIEMBROS</Text>
+              <View style={{ marginTop: 26, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: err ? t.danger : t.line, backgroundColor: t.field, borderRadius: 14, paddingHorizontal: 16 }}>
+                <TextInput value={pass} onChangeText={(v) => { setPass(v); if (err) setErr(''); }} secureTextEntry={!show} placeholder="Tu contraseña" placeholderTextColor={t.sub} autoCapitalize="none" autoCorrect={false} onSubmitEditing={login}
                   style={{ flex: 1, paddingVertical: 15, fontSize: 16, color: t.fg, outlineStyle: 'none' }} />
                 <Pressable onPress={() => setShow(!show)} hitSlop={10} accessibilityLabel={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
                   <Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={20} color={t.sub} />
                 </Pressable>
               </View>
-              <Text accessibilityLiveRegion="polite" style={{ color: t.danger, fontSize: 14, minHeight: 22, marginTop: 8 }}>{err}</Text>
-            </FadeIn>
-            <FadeIn delay={270}>
-              <Press onPress={login} disabled={busy || !pass} accessibilityRole="button"
-                style={{ backgroundColor: t.accent, opacity: pass ? 1 : 0.5, borderRadius: 12, paddingVertical: 16, alignItems: 'center', marginTop: 4 }}>
-                {busy ? <ActivityIndicator color={t.onAccent} /> : <Text style={{ color: t.onAccent, fontSize: 16, fontWeight: '600' }}>Continuar</Text>}
-              </Press>
-            </FadeIn>
-            <FadeIn delay={360}>
+              <Text accessibilityLiveRegion="polite" style={{ color: t.danger, fontSize: 14, minHeight: 22, marginTop: 8, marginBottom: 4 }}>{err}</Text>
+              <GoldButton label="CONTINUAR" onPress={login} busy={busy} disabled={busy || !pass} />
+              <View style={{ height: 1, backgroundColor: t.line, marginTop: 26, marginBottom: 20 }} />
               <Press onPress={() => setScreen('clubIntro')} accessibilityRole="button"
-                style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: t.line, paddingVertical: 13 }}>
-                <Image source={DELFINES_LOGO} style={{ width: 24, height: 24, marginRight: 10 }} resizeMode="contain" />
-                <Text style={{ color: t.fg, fontSize: 15, fontWeight: '500' }}>Acceso Club Delfines</Text>
+                style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', borderRadius: 30, borderWidth: 1, borderColor: GOLD + '66', paddingVertical: 10, paddingHorizontal: 22 }}>
+                <Image source={DELFINES_LOGO} style={{ width: 26, height: 26, marginRight: 10 }} resizeMode="contain" />
+                <Text style={{ color: t.accent, fontSize: 15, fontWeight: '700' }}>Acceso Club Delfines</Text>
               </Press>
-            </FadeIn>
-            <FadeIn delay={450} style={{ alignSelf: 'center', marginTop: 28 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Dot color={online === null ? '#C2A25D' : online ? '#34C759' : '#FF453A'} size={7} />
-                <Text style={{ color: t.sub, fontSize: 13, marginLeft: 8 }}>{online === null ? 'Conectando…' : online ? 'En línea' : 'Sin conexión'}</Text>
-              </View>
-            </FadeIn>
-          </View>
+            </GoldCard>
+          </FadeIn>
+          <FadeIn delay={400} style={{ alignSelf: 'center', marginTop: 26 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 18, borderRadius: 30, borderWidth: 1, borderColor: GOLD + '88' }}>
+              <Dot color={online === null ? '#E0B13A' : online ? '#34C759' : '#FF453A'} size={8} />
+              <Text style={{ color: t.fg, fontSize: 14, marginLeft: 10 }}>{online === null ? 'Conectando…' : online ? 'En línea' : 'Sin conexión'}</Text>
+            </View>
+          </FadeIn>
         </ScrollView>
       </KeyboardAvoidingView>
     </Backdrop>
   );
   return (
-    <View style={{ flex: 1, backgroundColor: isIntro ? INTRO_BG : t.bg }}>
-      <StatusBar barStyle={isIntro || dark ? 'light-content' : 'dark-content'} />
+    <View style={{ flex: 1, backgroundColor: isIntro ? (dark ? '#141416' : '#EEF0F3') : t.bg }}>
+      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
       <Animated.View style={{ flex: 1, opacity: isIntro ? 1 : swap }}>{body}</Animated.View>
       {!isIntro && <ThemeToggle />}
     </View>
