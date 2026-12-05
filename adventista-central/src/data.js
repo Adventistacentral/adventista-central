@@ -17,15 +17,15 @@ export const GROUPS = {
     { key: 'ruta', label: 'Rutas', title: 'Rutas', icon: 'map-outline', desc: 'La ruta de la iglesia: lo que viene durante todo el año.' },
     { key: 'juntas', label: 'Juntas', title: 'Juntas', icon: 'people-outline', desc: 'Las juntas programadas en un día fijo.' },
     noti('Avisos de las juntas programadas y de lo que viene en la ruta.')] },
-  aventureros: { name: 'Aventureros', logo: require('../assets/aventureros.png'), light: '#6B3FA0', dark: '#B38CE6', menu: [
+  aventureros: { name: 'Aventureros', logo: require('../assets/aventureros.png'), light: '#7A3FD1', dark: '#A97BFF', menu: [
     ruta('La ruta de lo que pasa este año en el club.'), espec, unif,
     bib('Los libros que se estudian este año, de la Biblia y otros.'),
     noti('Avisos de la ruta, de las especialidades, del cuadernillo y de la conexión bíblica.')] },
-  conquistadores: { name: 'Conquistadores', logo: require('../assets/conquistadores.png'), light: '#8C7A4B', dark: '#D2BE8A', menu: [
+  conquistadores: { name: 'Conquistadores', logo: require('../assets/conquistadores.png'), light: '#C62828', dark: '#F0524A', menu: [
     cuad('Junta para rellenar el cuadernillo.'), ruta('La ruta de lo que pasa este año en el club.'), espec, unif,
     bib('Los libros que se estudian este año, de la Biblia y otros.'),
     noti('Avisos de la ruta, de las especialidades, del cuadernillo y de la conexión bíblica.')] },
-  guias: { name: 'Guías Mayores', logo: require('../assets/guias.png'), light: '#2F6B4F', dark: '#6FBF98', menu: [
+  guias: { name: 'Guías Mayores', logo: require('../assets/guias.png'), light: '#1F6FD6', dark: '#4A9DFF', menu: [
     ruta('Lo que toca hacer este año.'),
     bib('Los libros que estudias este año, sean o no de la Biblia.'),
     noti('Lo que viene en la ruta y un recordatorio para estudiar tu conexión bíblica.')] },

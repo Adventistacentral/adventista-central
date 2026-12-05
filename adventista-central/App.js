@@ -50,7 +50,8 @@ function Drawer({ open, onClose, g, dot, onExit }) {
 }
 
 function Section({ g, admin, label, onBack }) {
-  const { t, dark } = useTheme();
+  const { t: base, dark } = useTheme();
+  const t = { ...base, accent: dark ? g.dark : g.light }; // el color del grupo reemplaza al dorado
   const [tab, setTab] = useState(g.menu[0].key);
   const [menu, setMenu] = useState(false);
   const item = g.menu.find((i) => i.key === tab);
@@ -61,8 +62,8 @@ function Section({ g, admin, label, onBack }) {
     Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [tab]);
   return (
-    <Backdrop t={t}>
-      <FadeIn distance={-8} style={[COL, { paddingTop: TOP, paddingLeft: 20, paddingRight: 134, flexDirection: 'row', alignItems: 'center' }]}>
+    <Backdrop t={t} accent={t.accent}>
+      <FadeIn distance={-8} style={[COL, { paddingTop: TOP, paddingLeft: 20, paddingRight: 84, flexDirection: 'row', alignItems: 'center' }]}>
         <Pressable onPress={() => setMenu(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Abrir menú" style={{ marginRight: 10 }}>
           <Ionicons name="menu" size={28} color={t.fg} />
         </Pressable>
@@ -137,8 +138,12 @@ function Root() {
     Animated.timing(swap, { toValue: 1, duration: 300, useNativeDriver: true }).start();
   }, [dark]);
 
+  const shakeV = useRef(new Animated.Value(0)).current;
+  const shake = () => Animated.sequence([-8, 8, -6, 6, 0].map((v) => Animated.timing(shakeV, { toValue: v, duration: 55, useNativeDriver: true }))).start();
+
   const login = async () => {
-    if (busy || !pass) return;
+    if (busy) return;
+    if (!pass) { setErr('La contraseña es necesaria'); shake(); return; }
     setBusy(true); setErr('');
     try {
       const r = await fetch(API_URL + '/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pass }) });
@@ -194,15 +199,15 @@ function Root() {
               <View style={{ alignSelf: 'center' }}><LogoTile src={central.logo} size={110} dark={dark} /></View>
               <Text style={{ fontFamily: SERIF, fontSize: 22, letterSpacing: 3, color: t.fg, textAlign: 'center', marginTop: 14 }}>ADVENTISTA CENTRAL</Text>
               <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 4, color: GOLD, textAlign: 'center', marginTop: 10 }}>ACCESO DE MIEMBROS</Text>
-              <View style={{ marginTop: 26, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: err ? t.danger : t.line, backgroundColor: t.field, borderRadius: 14, paddingHorizontal: 16 }}>
+              <Animated.View style={{ marginTop: 26, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: err ? t.danger : t.line, backgroundColor: t.field, borderRadius: 14, paddingHorizontal: 16, transform: [{ translateX: shakeV }] }}>
                 <TextInput value={pass} onChangeText={(v) => { setPass(v); if (err) setErr(''); }} secureTextEntry={!show} placeholder="Tu contraseña" placeholderTextColor={t.sub} autoCapitalize="none" autoCorrect={false} onSubmitEditing={login}
                   style={{ flex: 1, paddingVertical: 15, fontSize: 16, color: t.fg, outlineStyle: 'none' }} />
                 <Pressable onPress={() => setShow(!show)} hitSlop={10} accessibilityLabel={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
                   <Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={20} color={t.sub} />
                 </Pressable>
-              </View>
+              </Animated.View>
               <Text accessibilityLiveRegion="polite" style={{ color: t.danger, fontSize: 14, minHeight: 22, marginTop: 8, marginBottom: 4 }}>{err}</Text>
-              <GoldButton label="CONTINUAR" onPress={login} busy={busy} disabled={busy || !pass} />
+              <GoldButton label="CONTINUAR" onPress={login} busy={busy} />
               <View style={{ height: 1, backgroundColor: t.line, marginTop: 26, marginBottom: 20 }} />
               <Press onPress={() => setScreen('clubIntro')} accessibilityRole="button"
                 style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', borderRadius: 30, borderWidth: 1, borderColor: GOLD + '66', paddingVertical: 10, paddingHorizontal: 22 }}>
@@ -225,7 +230,7 @@ function Root() {
     <View style={{ flex: 1, backgroundColor: isIntro ? (dark ? '#141416' : '#EEF0F3') : t.bg }}>
       <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
       <Animated.View style={{ flex: 1, opacity: isIntro ? 1 : swap }}>{body}</Animated.View>
-      {!isIntro && <ThemeToggle />}
+      {!isIntro && <ThemeToggle accent={screen === 'club' ? (dark ? GROUPS[club].dark : GROUPS[club].light) : undefined} />}
     </View>
   );
 }
