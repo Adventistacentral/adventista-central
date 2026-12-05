@@ -3,13 +3,10 @@ import { Platform } from 'react-native';
 // En la web, frontend y API se sirven desde el mismo dominio.
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || '';
 export const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' });
-export const themeFor = (d) => d
-  ? { bg: '#000', fg: '#F4F4F6', sub: '#9A9AA3', bar: '#0E0E10', line: '#26262B' }
-  : { bg: '#FFF', fg: '#16161A', sub: '#6B6B73', bar: '#F4F4F6', line: '#E4E4E8' };
 
 const noti = (d) => ({ key: 'noti', label: 'Avisos', title: 'Notificaciones', icon: 'notifications-outline', desc: d });
 const ruta = (d) => ({ key: 'ruta', label: 'Ruta', title: 'Ruta', icon: 'map-outline', desc: d });
-const espec = { key: 'espec', label: 'Especialidades', title: 'Especialidades', icon: 'ribbon-outline', desc: 'Las especialidades que vas a realizar o que quieres realizar.' };
+const espec = { key: 'espec', label: 'Especialidades', short: 'Espec.', title: 'Especialidades', icon: 'ribbon-outline', desc: 'Las especialidades que vas a realizar o que quieres realizar.' };
 const unif = { key: 'unif', label: 'Uniforme', title: 'Uniforme', icon: 'shirt-outline', desc: 'Consulta todo sobre el uniforme.' };
 const bib = (d) => ({ key: 'bib', label: 'Biblia', title: 'Conexión bíblica', icon: 'library-outline', desc: d });
 const cuad = (d) => ({ key: 'cuad', label: 'Cuadernillo', title: 'Cuadernillo', icon: 'book-outline', desc: d });
