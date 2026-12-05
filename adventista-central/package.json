@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server/index.js",
     "build:web": "npx expo export --platform web",
-    "start:expo": "npx expo start"
+    "start:expo": "npx expo start",
+    "build": "expo export --platform web"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -16,8 +17,8 @@
     "express": "^4.21.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native-web": "^0.21.0",
-    "@expo/metro-runtime": "58.0.18"
+    "react-native": "0.88.0",
+    "react-native-web": "^0.21.0"
   },
   "devDependencies": {}
 }
