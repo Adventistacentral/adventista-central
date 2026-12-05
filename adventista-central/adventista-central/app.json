@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Adventista Central",
+    "slug": "adventista-central",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "lang": "es",
+      "name": "Adventista Central"
+    }
+  }
+}
