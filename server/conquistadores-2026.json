@@ -1,0 +1,261 @@
+[
+ {
+  "numero": 1,
+  "fecha": "2025-11-09",
+  "descripcion": "09-15 nov 2025",
+  "actividad": "Evangelismo público JA",
+  "puntos": 300
+ },
+ {
+  "numero": 2,
+  "fecha": "2026-01-09",
+  "descripcion": "09-10 ene 2026",
+  "actividad": "Taller de Instrucción MJA",
+  "puntos": 400
+ },
+ {
+  "numero": 3,
+  "fecha": "2026-01-23",
+  "descripcion": "23 ene 2026",
+  "actividad": "Vigilia «Cimentados en su Palabra»",
+  "puntos": 200
+ },
+ {
+  "numero": 4,
+  "fecha": "2026-01-30",
+  "descripcion": "30 ene 2026",
+  "actividad": "Viernes de Amistad y Testificación",
+  "puntos": 100
+ },
+ {
+  "numero": 5,
+  "fecha": null,
+  "descripcion": "Primeros 10 días de cada mes",
+  "actividad": "Enviar informe mensual",
+  "puntos": 900
+ },
+ {
+  "numero": 6,
+  "fecha": "2026-02-02",
+  "descripcion": "02-06 feb 2026",
+  "actividad": "Dar de alta al club en la Asociación",
+  "puntos": 200
+ },
+ {
+  "numero": 7,
+  "fecha": "2026-02-02",
+  "descripcion": "02-06 feb 2026",
+  "actividad": "Pago de seguro del club",
+  "puntos": 500
+ },
+ {
+  "numero": 8,
+  "fecha": "2026-02-02",
+  "descripcion": "02-06 feb 2026",
+  "actividad": "Entregar el Plan de Trabajo",
+  "puntos": 300
+ },
+ {
+  "numero": 9,
+  "fecha": "2026-02-07",
+  "descripcion": "07 feb 2026",
+  "actividad": "Iniciación de los clubes y lanzamiento de Conexión Bíblica",
+  "puntos": 150
+ },
+ {
+  "numero": 10,
+  "fecha": "2026-02-22",
+  "descripcion": "22-26 feb 2026",
+  "actividad": "Evangelismo de Barrio JA",
+  "puntos": 200
+ },
+ {
+  "numero": 11,
+  "fecha": "2026-02-27",
+  "descripcion": "27 feb 2026",
+  "actividad": "Viernes de Amistad y Testificación",
+  "puntos": 100
+ },
+ {
+  "numero": 12,
+  "fecha": "2026-03-15",
+  "descripcion": "15 mar 2026",
+  "actividad": "Campaña «Limpia tu Ciudad»",
+  "puntos": 300
+ },
+ {
+  "numero": 13,
+  "fecha": "2026-03-15",
+  "descripcion": "15-19 mar 2026",
+  "actividad": "Evangelismo de Barrio JA",
+  "puntos": 200
+ },
+ {
+  "numero": 14,
+  "fecha": "2026-03-16",
+  "descripcion": "16-20 mar 2026",
+  "actividad": "Semana de oración y retos previos al GYD",
+  "puntos": 200
+ },
+ {
+  "numero": 15,
+  "fecha": "2026-03-15",
+  "descripcion": "15 mar 2026",
+  "actividad": "Impacto misionero con el libro y super misión",
+  "puntos": 300
+ },
+ {
+  "numero": 16,
+  "fecha": "2026-03-22",
+  "descripcion": "22-28 mar 2026",
+  "actividad": "Evangelismo público y bautismo – Impacto Chiapas",
+  "puntos": 300
+ },
+ {
+  "numero": 17,
+  "fecha": "2026-03-29",
+  "descripcion": "29 mar 2026",
+  "actividad": "Lanzamiento Ruta Misionera 2da parte",
+  "puntos": 300
+ },
+ {
+  "numero": 18,
+  "fecha": "2026-04-20",
+  "descripcion": "20 abr 2026",
+  "actividad": "Reunión virtual con directores de clubes",
+  "puntos": 100
+ },
+ {
+  "numero": 19,
+  "fecha": "2026-04-24",
+  "descripcion": "24 abr 2026",
+  "actividad": "Vigilia «Cimentados en su Palabra»",
+  "puntos": 200
+ },
+ {
+  "numero": 20,
+  "fecha": "2026-04-24",
+  "descripcion": "24 abr 2026",
+  "actividad": "Viernes de Amistad y Testificación",
+  "puntos": 100
+ },
+ {
+  "numero": 21,
+  "fecha": "2026-05-24",
+  "descripcion": "24-28 may 2026",
+  "actividad": "Evangelismo de Barrio JA",
+  "puntos": 200
+ },
+ {
+  "numero": 22,
+  "fecha": "2026-05-29",
+  "descripcion": "29 may 2026",
+  "actividad": "Viernes de Amistad y Testificación",
+  "puntos": 100
+ },
+ {
+  "numero": 23,
+  "fecha": "2026-06-13",
+  "descripcion": "13 jun 2026",
+  "actividad": "Impacto misionero «Estatua del Sueño de Nabucodonosor»",
+  "puntos": 300
+ },
+ {
+  "numero": 24,
+  "fecha": "2026-06-13",
+  "descripcion": "13-20 jun 2026",
+  "actividad": "Evangelismo público y bautismo – Impacto Chiapas",
+  "puntos": 300
+ },
+ {
+  "numero": 25,
+  "fecha": "2026-07-13",
+  "descripcion": "13 jul 2026",
+  "actividad": "Reunión con directores de clubes",
+  "puntos": 100
+ },
+ {
+  "numero": 26,
+  "fecha": "2026-07-24",
+  "descripcion": "24 jul 2026",
+  "actividad": "Viernes de Amistad, Testificación y Vigilia",
+  "puntos": 100
+ },
+ {
+  "numero": 27,
+  "fecha": "2026-07-24",
+  "descripcion": "24 jul 2026",
+  "actividad": "Maratón Bíblico",
+  "puntos": 300
+ },
+ {
+  "numero": 28,
+  "fecha": "2026-07-31",
+  "descripcion": "31 jul 2026",
+  "actividad": "Lanzamiento Ruta Misionera 3era parte",
+  "puntos": 300
+ },
+ {
+  "numero": 29,
+  "fecha": "2026-08-08",
+  "descripcion": "08 ago 2026",
+  "actividad": "Final Conexión Bíblica Iglesia Local",
+  "puntos": 200
+ },
+ {
+  "numero": 30,
+  "fecha": "2026-08-12",
+  "descripcion": "12-16 ago 2026",
+  "actividad": "Camporee de Conquistadores «Invencibles»",
+  "puntos": 800
+ },
+ {
+  "numero": 31,
+  "fecha": "2026-08-23",
+  "descripcion": "23-27 ago 2026",
+  "actividad": "Evangelismo Barrios en Chiapas",
+  "puntos": 300
+ },
+ {
+  "numero": 32,
+  "fecha": "2026-08-28",
+  "descripcion": "28 ago 2026",
+  "actividad": "Viernes de Amistad y Testificación",
+  "puntos": 100
+ },
+ {
+  "numero": 33,
+  "fecha": "2026-09-13",
+  "descripcion": "13-18 sep 2026",
+  "actividad": "Semana de la Pañoleta",
+  "puntos": 500
+ },
+ {
+  "numero": 34,
+  "fecha": "2026-09-25",
+  "descripcion": "25 sep 2026",
+  "actividad": "Viernes de Amistad y Testificación",
+  "puntos": 100
+ },
+ {
+  "numero": 35,
+  "fecha": "2026-09-01",
+  "descripcion": "1-30 sep 2026",
+  "actividad": "Recolección 2026",
+  "puntos": 300
+ },
+ {
+  "numero": 36,
+  "fecha": "2026-09-22",
+  "descripcion": "22-25 sep 2026",
+  "actividad": "Entregar carpeta con su pastor",
+  "puntos": 300
+ },
+ {
+  "numero": 37,
+  "fecha": null,
+  "descripcion": "Una vez por trimestre",
+  "actividad": "Visita del pastor al club",
+  "puntos": 300
+ }
+]

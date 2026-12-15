@@ -1,0 +1,72 @@
+import React, { useEffect, useState } from 'react';
+import Icon from './Icon';
+
+export default function Login({ onLogin }) {
+  const [pass, setPass] = useState('');
+  const [show, setShow] = useState(false);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [shake, setShake] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [online, setOnline] = useState(null);
+  const [prompt, setPrompt] = useState(null);
+  const [hint, setHint] = useState(false);
+  const installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+
+  useEffect(() => {
+    fetch('/api/health').then((r) => setOnline(r.ok)).catch(() => setOnline(false));
+    const h = (e) => { e.preventDefault(); setPrompt(e); };
+    window.addEventListener('beforeinstallprompt', h);
+    return () => window.removeEventListener('beforeinstallprompt', h);
+  }, []);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!pass) { setErr('La contraseña es necesaria'); setShake(true); setTimeout(() => setShake(false), 450); return; }
+    setBusy(true); setErr('');
+    try {
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pass }) });
+      if (r.status === 401) setErr('Contraseña incorrecta');
+      else if (r.status === 429) setErr('Demasiados intentos, espera unos minutos');
+      else if (!r.ok) setErr('Error del servidor, intenta de nuevo');
+      else { const d = await r.json(); setLeaving(true); setTimeout(() => onLogin(d), 380); return; }
+    } catch { setErr('No se pudo conectar con el servidor'); }
+    setBusy(false);
+  };
+  const install = () => { if (prompt) { prompt.prompt(); setPrompt(null); } else setHint(!hint); };
+
+  return (
+    <main className="login">
+      <form className={'gold-card rise' + (leaving ? ' leave' : '')} onSubmit={submit} noValidate>
+        <div className="logo-tile big"><img src="/central.png" alt="Adventista Central" /></div>
+        <h1 className="title">ADVENTISTA CENTRAL</h1>
+        <p className="kicker">ACCESO DE MIEMBROS</p>
+        <div className={'field' + (err ? ' bad' : '') + (shake ? ' shake' : '')}>
+          <input type={show ? 'text' : 'password'} value={pass} placeholder="Tu contraseña" autoComplete="current-password"
+            onChange={(e) => { setPass(e.target.value); setErr(''); }} />
+          <button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+            <Icon name={show ? 'eye-off' : 'eye'} size={20} />
+          </button>
+        </div>
+        <p className="err" role="alert">{err}</p>
+        <div className={'chase' + (busy ? ' busy' : '')}>
+          <button className="gold-btn" type="submit" disabled={busy}>
+            {busy ? 'ENTRANDO…' : <>CONTINUAR <Icon name="arrow" size={18} /></>}
+          </button>
+        </div>
+        {!installed && (
+          <>
+            <hr />
+            <button type="button" className="outline-btn" onClick={install}><Icon name="download" size={18} /> Descargar acceso directo</button>
+            {hint && <p className="hint">En iPhone: toca Compartir y luego «Agregar a inicio». En Android: menú ⋮ y «Instalar app».</p>}
+          </>
+        )}
+      </form>
+      <div className="status rise" style={{ animationDelay: '.4s' }}>
+        <i className={online === null ? 'wait' : online ? 'ok' : 'off'} />
+        {online === null ? 'Conectando…' : online ? 'En línea' : 'Sin conexión'}
+      </div>
+    </main>
+  );
+}
