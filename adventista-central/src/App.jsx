@@ -1,0 +1,55 @@
+import React, { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
+import Intro from './Intro';
+import Login from './Login';
+import Shell from './Shell';
+import Particles from './Particles';
+import ThemeToggle from './ThemeToggle';
+import { PROFILES, profileKey } from './data';
+
+const KEY = 'ac-session';
+const THEME = 'ac-theme';
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+
+export default function App() {
+  const [dark, setDark] = useState(() => localStorage.getItem(THEME) ? localStorage.getItem(THEME) === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const [session, setSession] = useState(load);
+  const [stage, setStage] = useState('intro');
+
+  useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; localStorage.setItem(THEME, dark ? 'dark' : 'light'); }, [dark]);
+
+  // Comprueba que la sesión guardada siga vigente.
+  useEffect(() => {
+    if (!session) return;
+    fetch('/api/me', { headers: { Authorization: 'Bearer ' + session.token } })
+      .then((r) => { if (r.status === 401) logout(); }).catch(() => {});
+  }, []);
+
+  const logout = () => { localStorage.removeItem(KEY); setSession(null); setStage('login'); };
+  const enter = (d) => { localStorage.setItem(KEY, JSON.stringify(d)); setSession(d); setStage('app'); };
+
+  // El tema nuevo se expande en círculo desde el botón.
+  const toggle = (x, y) => {
+    const change = () => setDark((d) => !d);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || calm) return change();
+    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    document.startViewTransition(() => flushSync(change)).ready.then(() =>
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+        { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }));
+  };
+
+  const key = session && PROFILES[profileKey(session)] ? profileKey(session) : null;
+  const theme = stage === 'app' && key ? PROFILES[key].theme : 'gold';
+  const next = () => setStage(key ? 'app' : 'login');
+
+  if (stage === 'intro') return <Intro logo="/central.png" name="Adventista Central" onDone={next} />;
+  return (
+    <div className={'app t-' + theme}>
+      <Particles />
+      {stage === 'app' && key ? <Shell profile={key} me={session} onExit={logout} /> : <Login onLogin={enter} />}
+      <ThemeToggle dark={dark} onToggle={toggle} />
+    </div>
+  );
+}
