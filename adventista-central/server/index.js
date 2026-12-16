@@ -12,15 +12,32 @@ const pushOn = !!(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
 if (pushOn) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
 // --- MongoDB Atlas (los PDF y Word de las rutas se guardan en GridFS) ---
-let dbx = null, bucket = null;
-if (MONGODB_URI) {
-  new MongoClient(MONGODB_URI).connect().then(async (c) => {
-    dbx = c.db(MONGODB_DB || undefined);
+let dbx = null, bucket = null, dbError = null;
+const dbHint = (m) => (/auth/i.test(m) ? 'Usuario o contraseña de MongoDB incorrectos'
+  : /timed out|ReplicaSetNoPrimary|ETIMEOUT|ENOTFOUND|ECONNREFUSED|querySrv/i.test(m) ? 'No alcanza el cluster: revisa Network Access (0.0.0.0/0) y el nombre del cluster en MONGODB_URI'
+  : 'Revisa los Logs en Render');
+// Conecta a Atlas y, si falla, reintenta cada 15 segundos hasta lograrlo.
+async function connectMongo() {
+  let client;
+  try {
+    client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 10000 }); // puede fallar si la cadena está mal escrita
+    await client.connect();
+    dbx = client.db(MONGODB_DB || undefined);
     bucket = new GridFSBucket(dbx, { bucketName: 'rutas' });
     await dbx.collection('push_subs').createIndex({ endpoint: 1 }, { unique: true });
+    dbError = null;
     console.log('MongoDB Atlas conectado');
-  }).catch((e) => console.error('MongoDB no pudo conectar:', e.message));
+  } catch (e) {
+    dbError = dbHint(e.message);
+    console.error('MongoDB no pudo conectar:', e.message);
+    if (client) client.close().catch(() => {});
+    setTimeout(connectMongo, 15000);
+  }
 }
+// Un error de base de datos nunca debe tumbar el servidor (si se cae, el login se queda cargando).
+process.on('unhandledRejection', (e) => console.error('Error no controlado:', e && e.message ? e.message : e));
+process.on('uncaughtException', (e) => console.error('Excepción no controlada:', e && e.message ? e.message : e));
+if (MONGODB_URI) connectMongo();
 const col = (n) => dbx.collection(n);
 const oid = (s) => (ObjectId.isValid(s) ? new ObjectId(s) : null);
 const out = (d) => { if (!d) return d; const { _id, ...r } = d; return { ...r, id: String(_id) }; };
@@ -42,6 +59,8 @@ const CLUBS = ['aventureros', 'conquistadores', 'guias'];
 const DESTINOS = ['aventureros', 'conquistadores', 'guias', 'iglesia'];
 const TZ = 'America/Mexico_City';
 
+// Cambia solo si cambias SESSION_SECRET: así se invalidan de golpe todas las sesiones y suscripciones.
+const SV = crypto.createHash('sha256').update(String(SESSION_SECRET || '')).digest('hex').slice(0, 10);
 const same = (a, b) => { const h = (s) => crypto.createHash('sha256').update(String(s)).digest(); return crypto.timingSafeEqual(h(a), h(b)); };
 const clean = (s, n = 4000) => String(s == null ? '' : s).trim().slice(0, n);
 const isClubUser = (u) => u.role === 'miembro' || u.role === 'director';
@@ -78,7 +97,7 @@ const fails = new Map();
 const blocked = (ip) => { const f = fails.get(ip); return f && Date.now() - f.t < 600000 && f.n >= 8; };
 const fail = (ip) => { const f = fails.get(ip); fails.set(ip, f && Date.now() - f.t < 600000 ? { n: f.n + 1, t: f.t } : { n: 1, t: Date.now() }); };
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, db: !!dbx, push: pushOn }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, db: !!dbx, push: pushOn, dbHint: dbx ? null : (MONGODB_URI ? dbError : 'Falta MONGODB_URI en Render') }));
 app.post('/api/login', (req, res) => {
   if (!SESSION_SECRET) return res.status(500).json({ error: 'Falta SESSION_SECRET en Render' });
   if (blocked(req.ip)) return res.status(429).json({ error: 'Demasiados intentos' });
@@ -86,7 +105,8 @@ app.post('/api/login', (req, res) => {
   const hit = password && PROFILES.find((p) => process.env[p.env] && same(password, process.env[p.env]));
   if (!hit) { fail(req.ip); return res.status(401).json({ error: 'Contraseña incorrecta' }); }
   const data = { role: hit.role, club: hit.club || null };
-  res.json({ ...data, token: jwt.sign(data, SESSION_SECRET, { expiresIn: '30d' }) });
+  // Cada inicio de sesión (cada dispositivo) tiene su propio identificador `sid`.
+  res.json({ ...data, token: jwt.sign({ ...data, sid: crypto.randomUUID() }, SESSION_SECRET, { expiresIn: '30d' }) });
 });
 app.get('/api/me', auth, (req, res) => res.json({ role: req.user.role, club: req.user.club }));
 
@@ -94,7 +114,10 @@ app.get('/api/me', auth, (req, res) => res.json({ role: req.user.role, club: req
 async function notify(pred, payload) {
   if (!pushOn || !dbx) return;
   const subs = await col('push_subs').find().toArray();
+  const now = iso();
   await Promise.all(subs.map(async (s) => {
+    // Sin sesión vigente no hay notificaciones: se borran las suscripciones vencidas o de sesiones invalidadas.
+    if (s.v !== SV || (s.expira_en && s.expira_en < now)) { await col('push_subs').deleteOne({ _id: s._id }); return; }
     const [rol, club] = s.audiencia.split(':');
     if (!pred(rol, club || null)) return;
     try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.claves }, JSON.stringify(payload)); }
@@ -105,7 +128,14 @@ app.get('/api/push/key', (_req, res) => res.json({ key: VAPID_PUBLIC_KEY || null
 app.post('/api/push/subscribe', auth, db, h(async (req, res) => {
   const s = req.body && req.body.subscription;
   if (!s || !s.endpoint || !s.keys) return res.status(400).json({ error: 'Suscripción inválida' });
-  await col('push_subs').updateOne({ endpoint: s.endpoint }, { $set: { claves: s.keys, audiencia: req.user.role + ':' + (req.user.club || ''), creado_en: iso() } }, { upsert: true });
+  await col('push_subs').updateOne({ endpoint: s.endpoint }, { $set: { claves: s.keys, audiencia: req.user.role + ':' + (req.user.club || ''), sid: req.user.sid || null, v: SV, expira_en: new Date((req.user.exp || 0) * 1000).toISOString(), creado_en: iso() } }, { upsert: true });
+  res.json({ ok: true });
+}));
+// Al cerrar sesión, este dispositivo deja de recibir notificaciones.
+app.post('/api/push/unsubscribe', auth, db, h(async (req, res) => {
+  const q = [{ sid: req.user.sid || '__ninguno__' }];
+  if (req.body && req.body.endpoint) q.push({ endpoint: String(req.body.endpoint) });
+  await col('push_subs').deleteMany({ $or: q });
   res.json({ ok: true });
 }));
 

@@ -221,3 +221,11 @@ input { font: inherit; color: inherit; }
 .player > small { display: inline-block; max-width: calc(100% - 40px); }
 
 a.tile { text-decoration: none; color: inherit; }
+
+.exit-note { display: block; margin-top: 10px; font-size: 12px; line-height: 1.4; text-align: center; color: var(--sub); }
+.drawer .outline-btn { margin-top: auto; }
+.drawer .banner + .outline-btn, .drawer .outline-btn { margin-bottom: 0; }
+
+/* El borde animado nunca debe tapar el botón */
+.chase::before { pointer-events: none; }
+.chase > .gold-btn { position: relative; z-index: 1; }

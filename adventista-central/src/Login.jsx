@@ -8,6 +8,7 @@ export default function Login({ onLogin }) {
   const [busy, setBusy] = useState(false);
   const [shake, setShake] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [online, setOnline] = useState(null);
   const [prompt, setPrompt] = useState(null);
   const [hint, setHint] = useState(false);
@@ -24,15 +25,20 @@ export default function Login({ onLogin }) {
     e.preventDefault();
     if (busy) return;
     if (!pass) { setErr('La contraseña es necesaria'); setShake(true); setTimeout(() => setShake(false), 450); return; }
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setSlow(false);
+    // Render gratis se duerme: la primera visita puede tardar hasta un minuto.
+    const timer = setTimeout(() => setSlow(true), 6000);
+    const abort = new AbortController();
+    const kill = setTimeout(() => abort.abort(), 75000);
     try {
-      const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pass }) });
+      const r = await fetch('/api/login', { method: 'POST', signal: abort.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pass }) });
       if (r.status === 401) setErr('Contraseña incorrecta');
       else if (r.status === 429) setErr('Demasiados intentos, espera unos minutos');
       else if (!r.ok) setErr('Error del servidor, intenta de nuevo');
       else { const d = await r.json(); setLeaving(true); setTimeout(() => onLogin(d), 380); return; }
-    } catch { setErr('No se pudo conectar con el servidor'); }
-    setBusy(false);
+    } catch { setErr('No se pudo conectar con el servidor. Intenta de nuevo.'); }
+    finally { clearTimeout(timer); clearTimeout(kill); }
+    setSlow(false); setBusy(false);
   };
   const install = () => { if (prompt) { prompt.prompt(); setPrompt(null); } else setHint(!hint); };
 
@@ -55,6 +61,7 @@ export default function Login({ onLogin }) {
             {busy ? 'ENTRANDO…' : <>CONTINUAR <Icon name="arrow" size={18} /></>}
           </button>
         </div>
+        {busy && slow && <p className="hint">El servidor estaba dormido y está despertando. Puede tardar hasta un minuto; no cierres la página.</p>}
         {!installed && (
           <>
             <hr />

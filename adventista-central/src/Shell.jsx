@@ -53,6 +53,7 @@ export default function Shell({ profile, me, onExit }) {
         <p className="sub">{p.who}</p>
         <PushBanner />
         <button className="outline-btn" onClick={onExit}><Icon name="logout" size={18} /> Salir</button>
+        <small className="exit-note">Al salir, este dispositivo deja de recibir notificaciones.</small>
       </aside>
     </div>
   );

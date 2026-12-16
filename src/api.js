@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-const token = () => { try { return JSON.parse(localStorage.getItem('ac-session')).token; } catch { return ''; } };
+export const token = () => { try { return JSON.parse(localStorage.getItem('ac-session')).token; } catch { return ''; } };
 
 export async function api(path, { method = 'GET', body, raw, headers } = {}) {
   const r = await fetch('/api' + path, {
@@ -9,7 +9,12 @@ export async function api(path, { method = 'GET', body, raw, headers } = {}) {
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 401) { localStorage.removeItem('ac-session'); location.reload(); }
+    if (r.status === 401) {
+      localStorage.removeItem('ac-session');
+      // Sesión inválida: este dispositivo también deja de recibir notificaciones.
+      const reg = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistration() : Promise.resolve(null);
+      reg.then((g) => g && g.pushManager.getSubscription()).then((s) => s && s.unsubscribe()).catch(() => {}).finally(() => location.reload());
+    }
     throw new Error(d.error || 'Error ' + r.status);
   }
   return d;

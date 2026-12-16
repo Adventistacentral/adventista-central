@@ -6,6 +6,7 @@ import Shell from './Shell';
 import Particles from './Particles';
 import ThemeToggle from './ThemeToggle';
 import { PROFILES, profileKey } from './data';
+import { disablePush, enablePush, pushSupported } from './push';
 
 const KEY = 'ac-session';
 const THEME = 'ac-theme';
@@ -25,8 +26,13 @@ export default function App() {
       .then((r) => { if (r.status === 401) logout(); }).catch(() => {});
   }, []);
 
-  const logout = () => { localStorage.removeItem(KEY); setSession(null); setStage('login'); };
-  const enter = (d) => { localStorage.setItem(KEY, JSON.stringify(d)); setSession(d); setStage('app'); };
+  // Al salir se apagan las notificaciones de este dispositivo.
+  const logout = async () => { try { await disablePush(); } catch (_) {} localStorage.removeItem(KEY); setSession(null); setStage('login'); };
+  // Al entrar se pide permiso y se registra este dispositivo para recibir notificaciones.
+  const enter = (d) => {
+    localStorage.setItem(KEY, JSON.stringify(d)); setSession(d); setStage('app');
+    if (pushSupported() && Notification.permission !== 'denied') enablePush().catch(() => {});
+  };
 
   // El tema nuevo se expande en círculo desde el botón.
   const toggle = (x, y) => {
