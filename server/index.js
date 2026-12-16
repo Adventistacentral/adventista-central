@@ -1,16 +1,30 @@
-// Servidor: sesión por contraseña (variables de Render), datos en Supabase y notificaciones push.
+// Servidor: sesión por contraseña (variables de Render), datos en MongoDB Atlas y notificaciones push.
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const webpush = require('web-push');
-const { createClient } = require('@supabase/supabase-js');
+const { MongoClient, ObjectId, GridFSBucket } = require('mongodb');
 
-const { PORT = 3000, SESSION_SECRET, SUPABASE_URL, SUPABASE_SERVICE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT = 'mailto:admin@example.com', CRON_SECRET } = process.env;
-const sb = SUPABASE_URL && SUPABASE_SERVICE_KEY ? createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, { auth: { persistSession: false } }) : null;
+const { PORT = 3000, SESSION_SECRET, MONGODB_URI, MONGODB_DB, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT = 'mailto:admin@example.com', CRON_SECRET } = process.env;
 const pushOn = !!(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
 if (pushOn) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+
+// --- MongoDB Atlas (los PDF y Word de las rutas se guardan en GridFS) ---
+let dbx = null, bucket = null;
+if (MONGODB_URI) {
+  new MongoClient(MONGODB_URI).connect().then(async (c) => {
+    dbx = c.db(MONGODB_DB || undefined);
+    bucket = new GridFSBucket(dbx, { bucketName: 'rutas' });
+    await dbx.collection('push_subs').createIndex({ endpoint: 1 }, { unique: true });
+    console.log('MongoDB Atlas conectado');
+  }).catch((e) => console.error('MongoDB no pudo conectar:', e.message));
+}
+const col = (n) => dbx.collection(n);
+const oid = (s) => (ObjectId.isValid(s) ? new ObjectId(s) : null);
+const out = (d) => { if (!d) return d; const { _id, ...r } = d; return { ...r, id: String(_id) }; };
+const iso = () => new Date().toISOString();
 
 // Contraseñas en variables de entorno de Render (distinguen mayúsculas).
 const PROFILES = [
@@ -53,19 +67,18 @@ app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
 const h = (fn) => (req, res) => fn(req, res).catch((e) => { console.error(e); res.status(500).json({ error: e.message || 'Error del servidor' }); });
-const db = (_req, res, next) => (sb ? next() : res.status(503).json({ error: 'Falta configurar Supabase en Render' }));
+const db = (_req, res, next) => (dbx ? next() : res.status(503).json({ error: MONGODB_URI ? 'La base de datos todavía no conecta' : 'Falta configurar MONGODB_URI en Render' }));
 const auth = (req, res, next) => {
   try { req.user = jwt.verify((req.headers.authorization || '').replace('Bearer ', ''), SESSION_SECRET); next(); }
   catch { res.status(401).json({ error: 'Sesión inválida' }); }
 };
-const ok = (r) => { if (r.error) throw new Error(r.error.message); return r.data; };
 
 // --- Sesión ---
 const fails = new Map();
 const blocked = (ip) => { const f = fails.get(ip); return f && Date.now() - f.t < 600000 && f.n >= 8; };
 const fail = (ip) => { const f = fails.get(ip); fails.set(ip, f && Date.now() - f.t < 600000 ? { n: f.n + 1, t: f.t } : { n: 1, t: Date.now() }); };
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, db: !!sb, push: pushOn }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, db: !!dbx, push: pushOn }));
 app.post('/api/login', (req, res) => {
   if (!SESSION_SECRET) return res.status(500).json({ error: 'Falta SESSION_SECRET en Render' });
   if (blocked(req.ip)) return res.status(429).json({ error: 'Demasiados intentos' });
@@ -79,81 +92,88 @@ app.get('/api/me', auth, (req, res) => res.json({ role: req.user.role, club: req
 
 // --- Notificaciones push ---
 async function notify(pred, payload) {
-  if (!pushOn || !sb) return;
-  const subs = ok(await sb.from('push_subs').select('*'));
+  if (!pushOn || !dbx) return;
+  const subs = await col('push_subs').find().toArray();
   await Promise.all(subs.map(async (s) => {
     const [rol, club] = s.audiencia.split(':');
     if (!pred(rol, club || null)) return;
     try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.claves }, JSON.stringify(payload)); }
-    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await sb.from('push_subs').delete().eq('endpoint', s.endpoint); }
+    catch (e) { if (e.statusCode === 404 || e.statusCode === 410) await col('push_subs').deleteOne({ endpoint: s.endpoint }); }
   }));
 }
 app.get('/api/push/key', (_req, res) => res.json({ key: VAPID_PUBLIC_KEY || null }));
 app.post('/api/push/subscribe', auth, db, h(async (req, res) => {
   const s = req.body && req.body.subscription;
   if (!s || !s.endpoint || !s.keys) return res.status(400).json({ error: 'Suscripción inválida' });
-  ok(await sb.from('push_subs').upsert({ endpoint: s.endpoint, claves: s.keys, audiencia: req.user.role + ':' + (req.user.club || '') }, { onConflict: 'endpoint' }));
+  await col('push_subs').updateOne({ endpoint: s.endpoint }, { $set: { claves: s.keys, audiencia: req.user.role + ':' + (req.user.club || ''), creado_en: iso() } }, { upsert: true });
   res.json({ ok: true });
 }));
 
 // --- Rutas (archivo + lista de actividades) ---
+const byFecha = (a, b) => ((a.fecha || '9999') + String(a.numero || 0).padStart(3, '0')).localeCompare((b.fecha || '9999') + String(b.numero || 0).padStart(3, '0'));
 app.get('/api/rutas', auth, db, h(async (req, res) => {
   const u = req.user, ds = DESTINOS.filter((d) => canViewRuta(u, d));
-  const [rs, as] = await Promise.all([
-    sb.from('rutas').select('*').in('destino', ds).then(ok),
-    sb.from('actividades').select('*').in('destino', ds).order('fecha', { ascending: true, nullsFirst: false }).then(ok)]);
-  res.json(await Promise.all(ds.map(async (d) => {
+  const [rs, as] = await Promise.all([col('rutas').find({ destino: { $in: ds } }).toArray(), col('actividades').find({ destino: { $in: ds } }).toArray()]);
+  res.json(ds.map((d) => {
     const r = rs.find((x) => x.destino === d);
-    let archivo = null;
-    if (r && r.archivo_path) {
-      const { data } = await sb.storage.from('rutas').createSignedUrl(r.archivo_path, 3600);
-      archivo = { nombre: r.archivo_nombre, url: data && data.signedUrl };
-    }
-    return { destino: d, canEdit: canEditRuta(u, d), archivo, actividades: as.filter((a) => a.destino === d) };
-  })));
+    const id = r && r.archivo_id ? String(r.archivo_id) : null;
+    return {
+      destino: d, canEdit: canEditRuta(u, d),
+      archivo: id ? { nombre: r.archivo_nombre, url: `/api/archivo/${id}?t=` + jwt.sign({ a: id }, SESSION_SECRET, { expiresIn: '1h' }) } : null,
+      actividades: as.filter((a) => a.destino === d).sort(byFecha).map(out),
+    };
+  }));
+}));
+// Descarga del archivo con enlace temporal (1 hora) firmado por el servidor.
+app.get('/api/archivo/:id', db, h(async (req, res) => {
+  let t; try { t = jwt.verify(req.query.t || '', SESSION_SECRET); } catch { return res.status(401).send('El enlace venció. Vuelve a abrir la ruta.'); }
+  const id = oid(req.params.id);
+  if (!id || t.a !== req.params.id) return res.status(403).send('No permitido');
+  const f = await col('rutas.files').findOne({ _id: id });
+  if (!f) return res.status(404).send('No existe');
+  res.setHeader('Content-Type', (f.metadata && f.metadata.contentType) || 'application/octet-stream');
+  res.setHeader('Content-Disposition', "inline; filename*=UTF-8''" + encodeURIComponent(f.filename));
+  bucket.openDownloadStream(id).on('error', () => res.end()).pipe(res);
 }));
 app.put('/api/rutas/:destino/archivo', auth, db, express.raw({ type: () => true, limit: '25mb' }), h(async (req, res) => {
   const d = req.params.destino;
   if (!DESTINOS.includes(d) || !canEditRuta(req.user, d)) return res.status(403).json({ error: 'No tienes permiso' });
   const nombre = clean(decodeURIComponent(req.headers['x-filename'] || 'ruta'), 120);
-  const ext = (nombre.match(/\.(pdf|docx?)$/i) || [])[1];
-  if (!ext || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Sube un archivo PDF o Word' });
-  const p = `${d}/${Date.now()}.${ext.toLowerCase()}`;
-  const up = await sb.storage.from('rutas').upload(p, req.body, { contentType: req.headers['content-type'] || 'application/octet-stream' });
-  if (up.error) throw new Error(up.error.message);
-  const old = ok(await sb.from('rutas').select('archivo_path').eq('destino', d));
-  if (old.length) await sb.storage.from('rutas').remove(old.map((o) => o.archivo_path).filter(Boolean));
-  ok(await sb.from('rutas').delete().eq('destino', d));
-  ok(await sb.from('rutas').insert({ destino: d, titulo: 'Ruta de ' + d, archivo_path: p, archivo_nombre: nombre }));
+  if (!/\.(pdf|docx?)$/i.test(nombre) || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Sube un archivo PDF o Word' });
+  const up = bucket.openUploadStream(nombre, { metadata: { contentType: req.headers['content-type'] || 'application/octet-stream', destino: d } });
+  await new Promise((ok, ko) => { up.on('finish', ok); up.on('error', ko); up.end(req.body); });
+  const old = await col('rutas').find({ destino: d }).toArray();
+  for (const o of old) { try { await bucket.delete(o.archivo_id); } catch (_) {} }
+  await col('rutas').deleteMany({ destino: d });
+  await col('rutas').insertOne({ destino: d, archivo_id: up.id, archivo_nombre: nombre, creado_en: iso() });
   res.json({ ok: true });
 }));
 app.post('/api/rutas/:destino/actividades', auth, db, h(async (req, res) => {
   const d = req.params.destino, b = req.body || {};
   if (!DESTINOS.includes(d) || !canEditRuta(req.user, d)) return res.status(403).json({ error: 'No tienes permiso' });
   if (!clean(b.actividad)) return res.status(400).json({ error: 'Escribe la actividad' });
-  ok(await sb.from('actividades').insert({ destino: d, fecha: /^\d{4}-\d{2}-\d{2}$/.test(b.fecha) ? b.fecha : null, actividad: clean(b.actividad, 200), descripcion: clean(b.descripcion, 200) || null, puntos: parseInt(b.puntos, 10) || null }));
+  await col('actividades').insertOne({ destino: d, numero: null, fecha: /^\d{4}-\d{2}-\d{2}$/.test(b.fecha) ? b.fecha : null, actividad: clean(b.actividad, 200), descripcion: clean(b.descripcion, 200) || null, puntos: parseInt(b.puntos, 10) || null, recordado: false });
   res.json({ ok: true });
 }));
 app.post('/api/rutas/:destino/importar', auth, db, h(async (req, res) => {
   const d = req.params.destino;
   if (d !== 'conquistadores' || !canEditRuta(req.user, d)) return res.status(403).json({ error: 'No tienes permiso' });
-  const have = ok(await sb.from('actividades').select('id').eq('destino', d).limit(1));
-  if (have.length) return res.status(409).json({ error: 'Esta ruta ya tiene actividades' });
-  ok(await sb.from('actividades').insert(require('./conquistadores-2026.json').map((a) => ({ ...a, destino: d }))));
+  if (await col('actividades').findOne({ destino: d })) return res.status(409).json({ error: 'Esta ruta ya tiene actividades' });
+  await col('actividades').insertMany(require('./conquistadores-2026.json').map((a) => ({ ...a, destino: d, recordado: false })));
   res.json({ ok: true });
 }));
 app.delete('/api/actividades/:id', auth, db, h(async (req, res) => {
-  const [a] = ok(await sb.from('actividades').select('destino').eq('id', req.params.id));
+  const id = oid(req.params.id), a = id && (await col('actividades').findOne({ _id: id }));
   if (!a || !canEditRuta(req.user, a.destino)) return res.status(403).json({ error: 'No tienes permiso' });
-  ok(await sb.from('actividades').delete().eq('id', req.params.id));
+  await col('actividades').deleteOne({ _id: id });
   res.json({ ok: true });
 }));
 
 // --- Avisos y juntas ---
 const when = (f) => new Date(f).toLocaleString('es-MX', { dateStyle: 'full', timeStyle: 'short', timeZone: TZ });
 app.get('/api/avisos', auth, db, h(async (req, res) => {
-  const rows = ok(await sb.from('avisos').select('*').order('creado_en', { ascending: false }).limit(150));
-  res.json(rows.filter((a) => sees(req.user.role, req.user.club, a)));
+  const rows = await col('avisos').find().sort({ creado_en: -1 }).limit(150).toArray();
+  res.json(rows.map(out).filter((a) => sees(req.user.role, req.user.club, a)));
 }));
 app.post('/api/avisos', auth, db, h(async (req, res) => {
   const u = req.user, b = req.body || {};
@@ -164,62 +184,61 @@ app.post('/api/avisos', auth, db, h(async (req, res) => {
   else return res.status(403).json({ error: 'No tienes permiso' });
   const titulo = clean(b.titulo, 120);
   if (!titulo) return res.status(400).json({ error: 'Escribe el tema del aviso' });
-  const row = ok(await sb.from('avisos').insert({ titulo, descripcion: clean(b.descripcion), destino, club, autor: u.role }).select().single());
-  notify((r, c) => sees(r, c, row), { title: titulo, body: clean(b.descripcion, 140) }).catch(console.error);
-  res.json(row);
+  const doc = { titulo, descripcion: clean(b.descripcion), destino, club, autor: u.role, creado_en: iso() };
+  const r = await col('avisos').insertOne(doc);
+  notify((rol, c) => sees(rol, c, doc), { title: titulo, body: clean(b.descripcion, 140) }).catch(console.error);
+  res.json(out({ ...doc, _id: r.insertedId }));
 }));
 app.delete('/api/avisos/:id', auth, db, h(async (req, res) => {
-  const [a] = ok(await sb.from('avisos').select('*').eq('id', req.params.id));
+  const id = oid(req.params.id), a = id && (await col('avisos').findOne({ _id: id }));
   if (!a || !(req.user.role === 'admin' || req.user.role === 'admin_clubes' || (req.user.role === 'director' && a.club === req.user.club && a.autor === 'director'))) return res.status(403).json({ error: 'No tienes permiso' });
-  ok(await sb.from('avisos').delete().eq('id', req.params.id));
+  await col('avisos').deleteOne({ _id: id });
   res.json({ ok: true });
 }));
 app.get('/api/juntas', auth, db, h(async (req, res) => {
-  const rows = ok(await sb.from('juntas').select('*').order('fecha', { ascending: true }));
-  res.json(rows.filter((j) => sees(req.user.role, req.user.club, j)));
+  const rows = await col('juntas').find().sort({ fecha: 1 }).toArray();
+  res.json(rows.map(out).filter((j) => sees(req.user.role, req.user.club, j)));
 }));
 app.post('/api/juntas', auth, db, h(async (req, res) => {
   const b = req.body || {};
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'No tienes permiso' });
   if (!clean(b.titulo) || isNaN(new Date(b.fecha)) || !['iglesia', 'clubes', 'todos'].includes(b.destino)) return res.status(400).json({ error: 'Completa título, fecha y a quién va' });
-  const j = ok(await sb.from('juntas').insert({ titulo: clean(b.titulo, 120), tema: clean(b.tema), fecha: new Date(b.fecha).toISOString(), destino: b.destino }).select().single());
+  const j = { titulo: clean(b.titulo, 120), tema: clean(b.tema), fecha: new Date(b.fecha).toISOString(), destino: b.destino, creado_en: iso() };
+  const r = await col('juntas').insertOne(j);
   // Cada junta genera un aviso automático con notificación.
-  const aviso = ok(await sb.from('avisos').insert({ titulo: 'Junta: ' + j.titulo, descripcion: when(j.fecha) + (j.tema ? ' · ' + j.tema : ''), destino: j.destino, autor: 'admin' }).select().single());
-  notify((r, c) => sees(r, c, aviso), { title: aviso.titulo, body: aviso.descripcion }).catch(console.error);
-  res.json(j);
+  const aviso = { titulo: 'Junta: ' + j.titulo, descripcion: when(j.fecha) + (j.tema ? ' · ' + j.tema : ''), destino: j.destino, club: null, autor: 'admin', creado_en: iso() };
+  await col('avisos').insertOne(aviso);
+  notify((rol, c) => sees(rol, c, aviso), { title: aviso.titulo, body: aviso.descripcion }).catch(console.error);
+  res.json(out({ ...j, _id: r.insertedId }));
 }));
 app.delete('/api/juntas/:id', auth, db, h(async (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'No tienes permiso' });
-  ok(await sb.from('juntas').delete().eq('id', req.params.id));
+  const id = oid(req.params.id);
+  if (req.user.role !== 'admin' || !id) return res.status(403).json({ error: 'No tienes permiso' });
+  await col('juntas').deleteOne({ _id: id });
   res.json({ ok: true });
 }));
 
-// --- Contenido de clubes: especialidades y conexión bíblica ---
-const clubTable = (name, clubs, cols) => {
-  app.get('/api/' + name, auth, db, h(async (req, res) => {
-    const c = req.query.club;
-    if (!clubs.includes(c) || !canViewClub(req.user, c)) return res.status(403).json({ error: 'No tienes permiso' });
-    res.json(ok(await sb.from(name === 'conexion' ? 'conexion_biblica' : name).select('*').eq('club', c).order(name === 'conexion' ? 'libro' : 'fecha', { ascending: true })));
-  }));
-  app.post('/api/' + name, auth, db, h(async (req, res) => {
-    const b = req.body || {};
-    if (!clubs.includes(b.club) || !canAddClub(req.user, b.club)) return res.status(403).json({ error: 'No tienes permiso' });
-    const row = { club: b.club };
-    for (const [k, n, req_] of cols) { row[k] = k === 'fecha' ? (isNaN(new Date(b[k])) ? null : new Date(b[k]).toISOString()) : clean(b[k], n); if (req_ && !row[k]) return res.status(400).json({ error: 'Completa los datos' }); }
-    ok(await sb.from(name === 'conexion' ? 'conexion_biblica' : name).insert(row));
-    res.json({ ok: true });
-  }));
-  app.delete('/api/' + name + '/:id', auth, db, h(async (req, res) => {
-    const t = name === 'conexion' ? 'conexion_biblica' : name;
-    const [r] = ok(await sb.from(t).select('club').eq('id', req.params.id));
-    if (!r || !canAddClub(req.user, r.club)) return res.status(403).json({ error: 'No tienes permiso' });
-    ok(await sb.from(t).delete().eq('id', req.params.id));
-    res.json({ ok: true });
-  }));
-};
-clubTable('especialidades', ['aventureros', 'conquistadores'], [['nombre', 120, true], ['fecha', 0, false], ['lugar', 160, false]]);
+// --- Especialidades de los clubes ---
+app.get('/api/especialidades', auth, db, h(async (req, res) => {
+  const c = req.query.club;
+  if (!['aventureros', 'conquistadores'].includes(c) || !canViewClub(req.user, c)) return res.status(403).json({ error: 'No tienes permiso' });
+  res.json((await col('especialidades').find({ club: c }).sort({ fecha: 1 }).toArray()).map(out));
+}));
+app.post('/api/especialidades', auth, db, h(async (req, res) => {
+  const b = req.body || {};
+  if (!['aventureros', 'conquistadores'].includes(b.club) || !canAddClub(req.user, b.club)) return res.status(403).json({ error: 'No tienes permiso' });
+  if (!clean(b.nombre)) return res.status(400).json({ error: 'Completa los datos' });
+  await col('especialidades').insertOne({ club: b.club, nombre: clean(b.nombre, 120), fecha: isNaN(new Date(b.fecha)) ? null : new Date(b.fecha).toISOString(), lugar: clean(b.lugar, 160) });
+  res.json({ ok: true });
+}));
+app.delete('/api/especialidades/:id', auth, db, h(async (req, res) => {
+  const id = oid(req.params.id), r = id && (await col('especialidades').findOne({ _id: id }));
+  if (!r || !canAddClub(req.user, r.club)) return res.status(403).json({ error: 'No tienes permiso' });
+  await col('especialidades').deleteOne({ _id: id });
+  res.json({ ok: true });
+}));
 
-// Conexión Bíblica: la película se configura con la variable VIDEO_APOCALIPSIS_URL (enlace de YouTube no listado).
+// --- Conexión Bíblica: la película se configura con VIDEO_APOCALIPSIS_URL (enlace de YouTube no listado) ---
 app.get('/api/conexion/video', auth, (req, res) => {
   const u = req.user;
   if (!(u.role === 'admin' || u.role === 'admin_clubes' || isClubUser(u))) return res.status(403).json({ error: 'No tienes permiso' });
@@ -228,14 +247,14 @@ app.get('/api/conexion/video', auth, (req, res) => {
 
 // --- Recordatorio 7 días antes de cada actividad de la ruta ---
 async function runReminders() {
-  if (!sb) return 0;
+  if (!dbx) return 0;
   const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
   const hoy = day(new Date()), lim = day(new Date(Date.now() + 7 * 864e5));
-  const list = ok(await sb.from('actividades').select('*').eq('recordado', false).not('fecha', 'is', null).gte('fecha', hoy).lte('fecha', lim));
+  const list = await col('actividades').find({ recordado: { $ne: true }, fecha: { $gte: hoy, $lte: lim } }).toArray();
   for (const a of list) {
     const dias = Math.round((Date.parse(a.fecha) - Date.parse(hoy)) / 864e5);
     await notify((r, c) => seesRuta(r, c, a.destino), { title: 'Próxima actividad: ' + a.actividad, body: (a.descripcion || a.fecha) + ' · ' + (dias <= 0 ? 'hoy' : dias === 1 ? 'mañana' : 'en ' + dias + ' días') });
-    ok(await sb.from('actividades').update({ recordado: true }).eq('id', a.id));
+    await col('actividades').updateOne({ _id: a._id }, { $set: { recordado: true } });
   }
   return list.length;
 }

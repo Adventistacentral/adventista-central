@@ -19,15 +19,16 @@ Cada contraseña debe ser distinta. Las que no definas simplemente no funcionan.
 ## Variables para datos y notificaciones
 | Variable | Qué es |
 |---|---|
-| `SUPABASE_URL` | Supabase → Project Settings → API → Project URL |
-| `SUPABASE_SERVICE_KEY` | Esa misma pantalla → clave `service_role` (secreta, solo en Render) |
+| `MONGODB_URI` | Cadena de conexión de MongoDB Atlas (con la contraseña real y el nombre de la base, por ejemplo `/adventista`) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Se generan con `npx web-push generate-vapid-keys` |
 | `VAPID_SUBJECT` | `mailto:tucorreo@ejemplo.com` |
 | `CRON_SECRET` | Texto aleatorio para el recordatorio diario |
 
-## Supabase
-1. Crea un proyecto en supabase.com.
-2. SQL Editor → pega `supabase/schema.sql` → Run (crea tablas y el almacenamiento privado `rutas`).
+## MongoDB Atlas
+1. Database Access: crea un usuario con contraseña.
+2. Network Access: Add IP Address → Allow access from anywhere (0.0.0.0/0).
+3. Database → Connect → Drivers: copia la cadena `mongodb+srv://…`, cambia `<password>` por la contraseña real y agrega el nombre de la base antes del `?`.
+4. Pégala en Render como `MONGODB_URI`. Las colecciones se crean solas.
 
 ## Recordatorio 7 días antes
 Render gratis se duerme, así que crea un cron gratis (cron-job.org) que abra una vez al día:
@@ -53,7 +54,7 @@ El botón abre el sitio oficial (egwwritings.org). El PDF del Estate solo permit
    - Mac/Linux: `SESSION_SECRET=prueba Password_admin=1234 npm start`
    - Windows (PowerShell): `$env:SESSION_SECRET="prueba"; $env:Password_admin="1234"; npm start`
 5. Abre http://localhost:3000 y entra con `1234`.
-Sin las claves de Supabase la app entra, pero Ruta, Juntas y Avisos mostrarán «Falta configurar Supabase».
+Sin `MONGODB_URI` la app entra, pero Ruta, Juntas y Avisos mostrarán «Falta configurar MONGODB_URI».
 
 **En Render**
 1. Sube los archivos del proyecto a tu repositorio de GitHub, reemplazando los de la versión anterior.
