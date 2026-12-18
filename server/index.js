@@ -268,12 +268,27 @@ app.delete('/api/especialidades/:id', auth, db, h(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// --- Conexión Bíblica: la película se configura con VIDEO_APOCALIPSIS_URL (enlace de YouTube no listado) ---
-app.get('/api/conexion/video', auth, (req, res) => {
+// --- Conexión Bíblica: la película la agrega el Administrador de clubes desde la app (enlace de YouTube) ---
+const VIDEO_KEY = 'video_apocalipsis';
+const canEditVideo = (u) => u.role === 'admin_clubes' || u.role === 'admin';
+app.get('/api/conexion/video', auth, h(async (req, res) => {
   const u = req.user;
   if (!(u.role === 'admin' || u.role === 'admin_clubes' || isClubUser(u))) return res.status(403).json({ error: 'No tienes permiso' });
-  res.json({ url: process.env.VIDEO_APOCALIPSIS_URL || null });
-});
+  const d = dbx ? await col('ajustes').findOne({ _id: VIDEO_KEY }) : null;
+  res.json({ url: (d && d.url) || process.env.VIDEO_APOCALIPSIS_URL || null, canEdit: canEditVideo(u) });
+}));
+app.put('/api/conexion/video', auth, db, h(async (req, res) => {
+  if (!canEditVideo(req.user)) return res.status(403).json({ error: 'No tienes permiso' });
+  const url = clean(req.body && req.body.url, 500);
+  if (!/^https?:\/\/\S+$/i.test(url)) return res.status(400).json({ error: 'Pega un enlace válido (empieza con https://)' });
+  await col('ajustes').updateOne({ _id: VIDEO_KEY }, { $set: { url, actualizado: iso() } }, { upsert: true });
+  res.json({ ok: true });
+}));
+app.delete('/api/conexion/video', auth, db, h(async (req, res) => {
+  if (!canEditVideo(req.user)) return res.status(403).json({ error: 'No tienes permiso' });
+  await col('ajustes').deleteOne({ _id: VIDEO_KEY });
+  res.json({ ok: true });
+}));
 
 // --- Recordatorio 7 días antes de cada actividad de la ruta ---
 async function runReminders() {

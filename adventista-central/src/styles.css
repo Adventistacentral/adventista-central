@@ -249,3 +249,71 @@ a.tile { text-decoration: none; color: inherit; }
   .sheet .grab { display: none; } .sheet-foot { border-radius: 0 0 24px 24px; }
 }
 @keyframes dialog { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } to { opacity: 1; transform: translate(-50%, -50%); } }
+
+/* =====================================================================
+   LIQUID GLASS: fondo con el logo del perfil + superficies de vidrio
+   ===================================================================== */
+[data-theme='dark'] { --glass: rgba(255,255,255,.07); --glass-strong: rgba(14,14,18,.62); --glass-line: rgba(255,255,255,.16); --glass-hi: rgba(255,255,255,.2); --glass-shadow: 0 12px 40px rgba(0,0,0,.35); --field: rgba(255,255,255,.08); }
+[data-theme='light'] { --glass: rgba(255,255,255,.55); --glass-strong: rgba(255,255,255,.78); --glass-line: rgba(255,255,255,.9); --glass-hi: rgba(255,255,255,1); --glass-shadow: 0 12px 36px rgba(70,55,30,.14); --field: rgba(255,255,255,.6); }
+
+.app { background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 16%, var(--bg)), var(--bg) 70%); }
+.login, .shell { position: relative; z-index: 1; }
+.particles { z-index: 0; }
+
+.bg-liquid { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.blob { position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; animation: drift 20s ease-in-out infinite alternate; }
+.blob.b1 { width: 62vmax; height: 62vmax; left: -18vmax; top: -18vmax; opacity: .55; background: radial-gradient(circle at 35% 35%, var(--accent), transparent 64%); }
+.blob.b2 { width: 56vmax; height: 56vmax; right: -20vmax; bottom: -14vmax; opacity: .5; background: radial-gradient(circle at 60% 60%, color-mix(in srgb, var(--accent) 55%, #4a6cff), transparent 64%); animation-duration: 26s; }
+.blob.b3 { width: 42vmax; height: 42vmax; left: 28%; top: 38%; opacity: .28; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 50%, #ff4d8d), transparent 62%); animation-duration: 32s; }
+[data-theme='light'] .blob { opacity: .35; } [data-theme='light'] .blob.b3 { opacity: .2; }
+@keyframes drift { to { transform: translate(9vmax, 7vmax) scale(1.14); } }
+.bg-logo { position: absolute; left: 50%; top: 46%; width: min(120vmin, 900px); aspect-ratio: 1; object-fit: contain; transform: translate(-50%, -50%); opacity: .24;
+  filter: blur(1.5px) saturate(1.25) drop-shadow(0 0 60px var(--accent)); animation: logoIn 1.2s var(--ease) backwards, float 16s ease-in-out infinite alternate; }
+[data-theme='light'] .bg-logo { opacity: .2; } .reading .bg-logo { opacity: .1; }
+@keyframes logoIn { from { opacity: 0; } }
+@keyframes float { to { transform: translate(-50%, -47%) rotate(2.5deg) scale(1.05); } }
+
+/* Superficies de vidrio */
+.card, .item, .act, .tile, .nav, .banner, .note, .msg, .resume, .theme-btn, .status, .r-back, .back-btn, .r-pill, .r-play, .seg, .books button, .chaps button, .field, .logo-tile.big {
+  background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi); }
+.drawer, .sheet, .gold-card, .r-bar, .player, .sheet-foot {
+  background: var(--glass-strong); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); }
+.drawer, .sheet, .player, .gold-card { border-color: var(--glass-line); box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi); }
+.gold-card::before { background: transparent; }
+.nav { border-color: color-mix(in srgb, var(--accent) 35%, var(--glass-line)); }
+.theme-btn { border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-line)); }
+.r-bar { box-shadow: none; border-top: 1px solid var(--glass-line); }
+.sheet-foot { box-shadow: none; border: 0; }
+.msg { border-style: solid; } .msg.bad { border-color: var(--danger); }
+.logo-tile.big, .drawer .logo-tile.big { box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-hi); }
+.seg button.on, .nav button.on, .gold-btn, .pill-btn { text-shadow: none; }
+.outline-btn { background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.gold-btn, .pill-btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 8px 24px color-mix(in srgb, var(--accent, var(--gold)) 35%, transparent); }
+
+/* =====================================================================
+   Botones: "←" redondo, "Continuar" de la última lectura, píldora de acción
+   ===================================================================== */
+.reader-top { justify-content: space-between; flex-wrap: nowrap; } .reader-top h3 { min-width: 0; }
+.back-btn { flex: none; width: 46px; height: 46px; border-radius: 50%; font-size: 22px; line-height: 1; display: grid; place-items: center; color: var(--accent); transition: transform .12s; }
+.back-btn:active { transform: scale(.9); }
+.pill-btn { display: inline-flex; align-items: center; justify-content: center; padding: 12px 26px; border-radius: 30px; font-weight: 700; font-size: 15px; color: var(--on); text-decoration: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #fff), var(--accent)); transition: transform .12s; }
+.pill-btn:active { transform: scale(.96); } .pill-btn.big { width: 100%; padding: 16px; }
+.resume { display: block; text-align: left; } .resume .pill-btn { margin-top: 10px; }
+
+/* =====================================================================
+   Continuar: el botón completo se convierte en círculo
+   ===================================================================== */
+.btn-row { display: flex; justify-content: center; }
+.gold-btn.morph { position: relative; width: 100%; height: 56px; min-height: 0; padding: 0; overflow: hidden; border-radius: 28px; white-space: nowrap;
+  transition: width .45s var(--ease), box-shadow .3s; }
+.gold-btn.morph.loading, .gold-btn.morph.ok { width: 56px; }
+.morph .lbl { transition: opacity .2s; }
+.morph.loading .lbl, .morph.ok .lbl { opacity: 0; position: absolute; }
+.morph .spin-ring { position: absolute; inset: 0; margin: auto; opacity: 0; transition: opacity .2s; }
+.morph.loading .spin-ring { opacity: 1; }
+.morph .tick { position: absolute; inset: 0; margin: auto; opacity: 0; animation: none; }
+.morph.ok .tick { opacity: 1; animation: pop .35s var(--ease); }
+.morph .tick path { animation: none; } .morph.ok .tick path { animation: draw .4s .1s ease-out forwards; }
+.gold-btn:disabled { opacity: 1; }

@@ -48,11 +48,16 @@ export default function App() {
 
   const key = session && PROFILES[profileKey(session)] ? profileKey(session) : null;
   const theme = stage === 'app' && key ? PROFILES[key].theme : 'gold';
+  const bgLogo = stage === 'app' && key ? PROFILES[key].logo : '/central.png';
   const next = () => setStage(key ? 'app' : 'login');
 
   if (stage === 'intro') return <Intro logo="/central.png" name="Adventista Central" onDone={next} />;
   return (
     <div className={'app t-' + theme}>
+      <div className="bg-liquid" aria-hidden="true">
+        <i className="blob b1" /><i className="blob b2" /><i className="blob b3" />
+        <img key={bgLogo} className="bg-logo" src={bgLogo} alt="" />
+      </div>
       <Particles />
       {stage === 'app' && key ? <Shell profile={key} me={session} onExit={logout} /> : <Login onLogin={enter} />}
       <ThemeToggle dark={dark} onToggle={toggle} />
