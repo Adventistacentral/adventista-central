@@ -66,7 +66,7 @@ const clean = (s, n = 4000) => String(s == null ? '' : s).trim().slice(0, n);
 const isClubUser = (u) => u.role === 'miembro' || u.role === 'director';
 
 // --- Permisos ---
-const canViewRuta = (u, d) => u.role === 'admin' || u.role === 'iglesia' || (u.role === 'admin_clubes' && d !== 'iglesia') || (isClubUser(u) && u.club === d);
+const canViewRuta = (u, d) => u.role === 'admin' || (u.role === 'iglesia' && d === 'iglesia') || (u.role === 'admin_clubes' && d !== 'iglesia') || (isClubUser(u) && u.club === d);
 const canEditRuta = (u, d) => u.role === 'admin' || (u.role === 'admin_clubes' && d === 'guias');
 const canViewClub = (u, c) => u.role === 'admin' || u.role === 'admin_clubes' || (isClubUser(u) && u.club === c);
 const canAddClub = (u, c) => u.role === 'admin' || u.role === 'admin_clubes' || (u.role === 'director' && u.club === c);

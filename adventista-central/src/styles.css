@@ -22,8 +22,8 @@ input { font: inherit; color: inherit; }
 ::view-transition-old(root) { z-index: 1; } ::view-transition-new(root) { z-index: 2147483646; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-.rise { animation: rise .5s var(--ease) both; }
-.enter { animation: enter .55s var(--ease) both; }
+.rise { animation: rise .5s var(--ease) backwards; }
+.enter { animation: enter .55s var(--ease) backwards; }
 @keyframes enter { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
 
 /* Botón de tema (uno solo) */
@@ -79,7 +79,7 @@ input { font: inherit; color: inherit; }
   display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 15px; transition: transform .1s; }
 .outline-btn:active { transform: scale(.97); }
 .gold-card hr { border: 0; height: 1px; background: var(--line); margin: 24px 0 20px; }
-.hint { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--sub); text-align: center; animation: rise .3s both; }
+.hint { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--sub); text-align: center; animation: rise .3s backwards; }
 .status { margin: 26px 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 18px; border: 1px solid #E0B13A88; border-radius: 30px; font-size: 14px; }
 .status i, .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--accent); }
 .status i.ok { background: #34C759; } .status i.off { background: #FF453A; } .status i.wait { background: var(--gold); }
@@ -163,7 +163,7 @@ input { font: inherit; color: inherit; }
 .seg button { flex: 1; white-space: nowrap; padding: 9px 14px; border-radius: 26px; font-size: 14px; font-weight: 600; color: var(--sub); transition: background .25s, color .25s; }
 .seg button.on { background: var(--accent); color: var(--on); }
 .fab { position: fixed; right: max(20px, calc(50% - 260px)); bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 20; width: 56px; height: 56px; border-radius: 50%; font-size: 30px; line-height: 1; background: var(--accent); color: var(--on);
-  box-shadow: 0 6px 22px color-mix(in srgb, var(--accent) 55%, transparent); animation: enter .4s var(--ease) both; } .fab:active { transform: scale(.92); }
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--accent) 55%, transparent); animation: enter .4s var(--ease) backwards; } .fab:active { transform: scale(.92); }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 71; max-width: 560px; margin: 0 auto; max-height: 88dvh; overflow-y: auto; padding: 12px 22px calc(28px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; background: var(--card); border: 1px solid var(--line); border-bottom: 0; animation: sheet .38s var(--ease) both; }
 .sheet h3 { margin: 6px 0 16px; font: 22px var(--serif); font-weight: 400; } .grab { width: 40px; height: 4px; margin: 0 auto; border-radius: 4px; background: var(--line); }
 @keyframes sheet { from { transform: translateY(100%); } to { transform: none; } }
@@ -229,3 +229,23 @@ a.tile { text-decoration: none; color: inherit; }
 /* El borde animado nunca debe tapar el botón */
 .chase::before { pointer-events: none; }
 .chase > .gold-btn { position: relative; z-index: 1; }
+
+/* ---------- Botón Continuar: spinner y palomita ---------- */
+.gold-btn { min-height: 54px; }
+.spin-ring { width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(26, 19, 0, .22); border-top-color: #1A1300; animation: rot .75s linear infinite; }
+@keyframes rot { to { transform: rotate(360deg); } }
+.tick { width: 28px; height: 28px; animation: pop .35s var(--ease); }
+.tick path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: draw .4s .08s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Formularios: teléfono (suben desde abajo) y computadora (ventana centrada) ---------- */
+.sheet { overscroll-behavior: contain; padding-bottom: 0; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; } .sheet-head h3 { margin: 6px 0 16px; }
+.sheet-foot { position: sticky; bottom: 0; margin: 0 -22px; padding: 10px 22px calc(18px + env(safe-area-inset-bottom)); background: var(--card); }
+.sheet-foot .err { margin: 0 0 6px; min-height: 0; }
+@media (min-width: 700px) {
+  .sheet { top: 50%; bottom: auto; left: 50%; right: auto; width: min(560px, 92vw); max-height: 86dvh; margin: 0; transform: translate(-50%, -50%); border: 1px solid var(--line); border-radius: 24px; animation: dialog .3s var(--ease) both; }
+  .sheet .grab { display: none; } .sheet-foot { border-radius: 0 0 24px 24px; }
+}
+@keyframes dialog { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } to { opacity: 1; transform: translate(-50%, -50%); } }

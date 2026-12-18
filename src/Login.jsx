@@ -9,6 +9,7 @@ export default function Login({ onLogin }) {
   const [shake, setShake] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [ok, setOk] = useState(false);
   const [online, setOnline] = useState(null);
   const [prompt, setPrompt] = useState(null);
   const [hint, setHint] = useState(false);
@@ -35,7 +36,7 @@ export default function Login({ onLogin }) {
       if (r.status === 401) setErr('Contraseña incorrecta');
       else if (r.status === 429) setErr('Demasiados intentos, espera unos minutos');
       else if (!r.ok) setErr('Error del servidor, intenta de nuevo');
-      else { const d = await r.json(); setLeaving(true); setTimeout(() => onLogin(d), 380); return; }
+      else { const d = await r.json(); setOk(true); setTimeout(() => setLeaving(true), 750); setTimeout(() => onLogin(d), 1130); return; }
     } catch { setErr('No se pudo conectar con el servidor. Intenta de nuevo.'); }
     finally { clearTimeout(timer); clearTimeout(kill); }
     setSlow(false); setBusy(false);
@@ -56,12 +57,11 @@ export default function Login({ onLogin }) {
           </button>
         </div>
         <p className="err" role="alert">{err}</p>
-        <div className={'chase' + (busy ? ' busy' : '')}>
-          <button className="gold-btn" type="submit" disabled={busy}>
-            {busy ? 'ENTRANDO…' : <>CONTINUAR <Icon name="arrow" size={18} /></>}
-          </button>
-        </div>
-        {busy && slow && <p className="hint">El servidor estaba dormido y está despertando. Puede tardar hasta un minuto; no cierres la página.</p>}
+        <button className="gold-btn" type="submit" disabled={busy} aria-live="polite" aria-label={ok ? 'Correcto' : busy ? 'Verificando' : 'Continuar'}>
+          {ok ? <svg className="tick" viewBox="0 0 24 24" fill="none" stroke="#1A1300" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            : busy ? <span className="spin-ring" /> : 'CONTINUAR'}
+        </button>
+        {busy && slow && !ok && <p className="hint">El servidor estaba dormido y está despertando. Puede tardar hasta un minuto; no cierres la página.</p>}
         {!installed && (
           <>
             <hr />

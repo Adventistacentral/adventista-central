@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { api, useApi } from './api';
 import { enablePush, pushSupported } from './push';
@@ -12,21 +13,27 @@ const fmt = (d, o) => new Date(d).toLocaleString('es-MX', o);
 const Seg = ({ value, onChange, options }) => (
   <div className="seg">{options.map(([k, l]) => <button type="button" key={k} className={k === value ? 'on' : ''} onClick={() => onChange(k)}>{l}</button>)}</div>
 );
-const Fab = ({ onClick, label }) => <button className="fab" onClick={onClick} aria-label={label}>+</button>;
+// Los formularios y el botón "+" se dibujan sobre toda la pantalla, fuera del contenido que se desplaza.
+const root = () => document.querySelector('.app') || document.body;
+const Fab = ({ onClick, label }) => createPortal(<button className="fab" onClick={onClick} aria-label={label}>+</button>, root());
 const Empty = ({ icon, text }) => <div className="empty"><Icon name={icon} size={26} /><p>{text}</p></div>;
 const Err = ({ text }) => <p className="msg bad">{text}</p>;
 
 function Sheet({ title, onClose, children }) {
-  return (
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+  return createPortal(
     <>
       <div className="scrim open sheet-scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-label={title}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="grab" />
-        <h3>{title}</h3>
+        <div className="sheet-head"><h3>{title}</h3><button type="button" className="p-x" onClick={onClose} aria-label="Cerrar">×</button></div>
         {children}
       </div>
-    </>
-  );
+    </>, root());
 }
 
 // Formulario dentro de una hoja que sube desde abajo.
@@ -41,8 +48,10 @@ function Form({ title, onClose, onSave, children, label = 'Guardar' }) {
     <Sheet title={title} onClose={onClose}>
       <form onSubmit={go} className="form">
         {children}
-        <p className="err">{err}</p>
-        <button className="gold-btn" disabled={busy}>{busy ? 'GUARDANDO…' : label.toUpperCase()}</button>
+        <div className="sheet-foot">
+          <p className="err">{err}</p>
+          <button className="gold-btn" disabled={busy}>{busy ? 'GUARDANDO…' : label.toUpperCase()}</button>
+        </div>
       </form>
     </Sheet>
   );
